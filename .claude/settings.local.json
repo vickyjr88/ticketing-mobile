@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter clean:*)",
+      "Bash(flutter pub:*)",
+      "Bash(pod deintegrate:*)",
+      "Bash(flutter build:*)",
+      "Bash(flutter run:*)",
+      "Bash(flutter create:*)",
+      "Read(//opt/homebrew/Caskroom/flutter/3.29.0/flutter/bin/cache/artifacts/engine/**)",
+      "Bash(xcodebuild:*)",
+      "Read(//Users/vickyjunior/Library/Developer/Xcode/DerivedData/Runner-fqacwvqzhdohmegfeddgfwmvhlpq/Build/Products/Debug-iphoneos/**)",
+      "Read(//Users/vickyjunior/Library/Developer/Xcode/DerivedData/Runner-fqacwvqzhdohmegfeddgfwmvhlpq/Build/Intermediates.noindex/Runner.build/Debug-iphoneos/Runner.build/**)",
+      "Bash(export FLUTTER_ROOT=/opt/homebrew/Caskroom/flutter/3.29.0/flutter)",
+      "Bash(export CONFIGURATION=Debug)",
+      "Bash(export FLUTTER_BUILD_MODE=debug)",
+      "Bash(export ACTION=build)",
+      "Bash($FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh build)",
+      "Read(//opt/homebrew/Caskroom/flutter/3.29.0/flutter/packages/flutter_tools/bin/**)",
+      "Bash(flutter assemble:*)",
+      "Read(//Users/vickyjunior/Library/Developer/Xcode/DerivedData/**)",
+      "WebSearch"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

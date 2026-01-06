@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../services/user_service.dart';
 import '../services/auth_service.dart';
 import '../models/event.dart';
+import '../widgets/paginated_list_view.dart';
 
 class PublicEventsScreen extends StatefulWidget {
   const PublicEventsScreen({super.key});
@@ -16,9 +17,7 @@ class _PublicEventsScreenState extends State<PublicEventsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<UserService>().fetchPublicEvents();
-    });
+    // No need to fetch manually anymore, PaginatedListView handles it
   }
 
   @override
@@ -43,6 +42,9 @@ class _PublicEventsScreenState extends State<PublicEventsScreen> {
                     break;
                   case 'my-orders':
                     Navigator.pushNamed(context, '/my-orders');
+                    break;
+                  case 'profile':
+                    Navigator.pushNamed(context, '/profile');
                     break;
                   case 'logout':
                     authService.logout();
@@ -80,7 +82,17 @@ class _PublicEventsScreenState extends State<PublicEventsScreen> {
                     ],
                   ),
                 ),
-                PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'profile',
+                  child: Row(
+                    children: [
+                      Icon(Icons.person, size: 20),
+                      SizedBox(width: 12),
+                      Text('Profile'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
                 PopupMenuItem(
                   value: 'logout',
                   child: Row(
@@ -101,21 +113,20 @@ class _PublicEventsScreenState extends State<PublicEventsScreen> {
             ),
         ],
       ),
-      body: userService.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : userService.publicEvents.isEmpty
-              ? const Center(child: Text('No events available'))
-              : RefreshIndicator(
-                  onRefresh: () => context.read<UserService>().fetchPublicEvents(),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: userService.publicEvents.length,
-                    itemBuilder: (context, index) {
-                      final event = userService.publicEvents[index];
-                      return _buildEventCard(context, event);
-                    },
-                  ),
-                ),
+      body: PaginatedListView<Event>(
+        fetchPage: (page) => userService.fetchPublicEventsPaginated(page: page),
+        itemBuilder: (context, event, index) => _buildEventCard(context, event),
+        emptyState: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.event_busy, size: 64, color: Colors.grey),
+              SizedBox(height: 16),
+              Text('No events available', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

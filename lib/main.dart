@@ -23,6 +23,12 @@ import 'screens/checkout_screen.dart';
 import 'screens/my_orders_screen.dart';
 import 'screens/my_tickets_screen.dart';
 import 'screens/ticket_detail_screen.dart';
+import 'screens/adopt_screen.dart';
+import 'screens/forgot_password_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/products_screen.dart';
+import 'screens/gates_screen.dart';
+import 'screens/event_gates_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -68,8 +74,12 @@ class MyApp extends StatelessWidget {
           '/orders': (context) => const OrdersScreen(),
           '/users': (context) => const UsersScreen(),
           '/browse-events': (context) => const PublicEventsScreen(),
+          '/products': (context) => const ProductsScreen(),
           '/my-orders': (context) => const MyOrdersScreen(),
           '/my-tickets': (context) => const MyTicketsScreen(),
+          '/forgot-password': (context) => const ForgotPasswordScreen(),
+          '/profile': (context) => const ProfileScreen(),
+          '/gates': (context) => const GatesScreen(),
         },
         onGenerateRoute: (settings) {
           if (settings.name?.startsWith('/events/') == true) {
@@ -100,6 +110,24 @@ class MyApp extends StatelessWidget {
             final ticketId = settings.name!.split('/').last;
             return MaterialPageRoute(
               builder: (context) => TicketDetailScreen(ticketId: ticketId),
+            );
+
+          }
+          if (settings.name?.startsWith('/adopt-ticket/') == true) {
+            // Format: /adopt-ticket/eventId/tierId
+            final parts = settings.name!.split('/');
+            if (parts.length >= 4) {
+              final eventId = parts[2];
+              final tierId = parts[3];
+              return MaterialPageRoute(
+                builder: (context) => AdoptScreen(eventId: eventId, tierId: tierId),
+              );
+            }
+          }
+          if (settings.name?.startsWith('/event-gates/') == true) {
+            final eventId = settings.name!.split('/').last;
+            return MaterialPageRoute(
+              builder: (context) => EventGatesScreen(eventId: eventId),
             );
           }
           return null;

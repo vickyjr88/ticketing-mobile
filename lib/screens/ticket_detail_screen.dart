@@ -31,21 +31,19 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
     final userService = context.read<UserService>();
     
-    // Find ticket in the list
-    await userService.fetchMyTickets();
-    final ticket = userService.myTickets.firstWhere(
-      (t) => t.id == widget.ticketId,
-      orElse: () => throw Exception('Ticket not found'),
-    );
+    // Get ticket details
+    final ticket = await userService.getTicket(widget.ticketId);
 
     // Get QR code
     final qrCode = await userService.getTicketQRCode(widget.ticketId);
 
-    setState(() {
-      _ticket = ticket;
-      _qrCode = qrCode;
-      _isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _ticket = ticket;
+        _qrCode = qrCode;
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _handleShare() async {
@@ -55,6 +53,104 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       'My ticket for ${_ticket?.eventTitle}\nTicket ID: ${widget.ticketId}',
       subject: 'Event Ticket',
     );
+  }
+
+  Future<void> _handleTransfer() async {
+    final emailController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Transfer Ticket'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter the email address of the person you want to transfer this ticket to. This action cannot be undone.',
+              style: TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            Form(
+              key: formKey,
+              child: TextFormField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Recipient Email',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.email),
+                ),
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter an email';
+                  }
+                  if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value)) {
+                    return 'Please enter a valid email';
+                  }
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(context, true);
+              }
+            },
+            child: const Text('Transfer'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true) {
+      final email = emailController.text.trim();
+      
+      setState(() => _isLoading = true);
+      try {
+        await context.read<UserService>().transferTicket(widget.ticketId, email);
+        
+        if (!mounted) return;
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Ticket transferred successfully to $email'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        
+        // Return to previous screen as they no longer own the ticket
+        Navigator.pop(context);
+        
+      } catch (e) {
+        if (!mounted) return;
+        
+        setState(() => _isLoading = false);
+        
+        String message = 'Transfer failed';
+        if (e.toString().contains('Recipient with email')) {
+          message = 'Recipient email not found';
+        } else if (e.toString().contains('yourself')) {
+          message = 'Cannot transfer to yourself';
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -98,20 +194,24 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    _ticket!.isCheckedIn ? Icons.check_circle : Icons.confirmation_number,
-                    color: _ticket!.isCheckedIn
-                        ? Colors.green
-                        : Theme.of(context).colorScheme.primary,
+                    _ticket!.status == 'POOL' 
+                        ? Icons.card_giftcard 
+                        : (_ticket!.isCheckedIn ? Icons.check_circle : Icons.confirmation_number),
+                    color: _ticket!.status == 'POOL'
+                        ? Colors.purple
+                        : (_ticket!.isCheckedIn ? Colors.green : Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _ticket!.isCheckedIn ? 'Checked In' : 'Valid Ticket',
+                    _ticket!.status == 'POOL' 
+                        ? 'In Lottery Pool' 
+                        : (_ticket!.isCheckedIn ? 'Checked In' : 'Valid Ticket'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color: _ticket!.isCheckedIn
-                          ? Colors.green
-                          : Theme.of(context).colorScheme.primary,
+                      color: _ticket!.status == 'POOL'
+                          ? Colors.purple
+                          : (_ticket!.isCheckedIn ? Colors.green : Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ],
@@ -250,16 +350,30 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
                   // Action Buttons
                   if (!_ticket!.isCheckedIn) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _handleShare,
-                        icon: const Icon(Icons.share),
-                        label: const Text('Share Ticket'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _handleShare,
+                            icon: const Icon(Icons.share),
+                            label: const Text('Share'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _handleTransfer,
+                            icon: const Icon(Icons.send),
+                            label: const Text('Transfer'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],

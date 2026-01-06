@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../services/admin_service.dart';
 import '../models/event.dart';
 import 'edit_event_screen.dart';
+import 'admin_lottery_screen.dart';
 
 class EventDetailsScreen extends StatefulWidget {
   final String eventId;
@@ -70,6 +71,27 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                           Icon(Icons.delete, color: Colors.red),
                           SizedBox(width: 8),
                           Text('Delete Event'),
+                        ],
+                      ),
+                    ),
+                    if (_event != null && _event!.lotteryEnabled)
+                      const PopupMenuItem(
+                        value: 'lottery',
+                        child: Row(
+                          children: [
+                            Icon(Icons.casino, color: Colors.purple),
+                            SizedBox(width: 8),
+                            Text('Manage Lottery'),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuItem(
+                      value: 'gates',
+                      child: Row(
+                        children: [
+                          Icon(Icons.door_front_door, color: Colors.blueGrey),
+                          SizedBox(width: 8),
+                          Text('Manage Gates'),
                         ],
                       ),
                     ),
@@ -185,6 +207,17 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
         break;
       case 'delete':
         _confirmDelete();
+        break;
+      case 'lottery':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AdminLotteryScreen(event: _event!),
+          ),
+        );
+        break;
+      case 'gates':
+        Navigator.pushNamed(context, '/event-gates/${_event!.id}');
         break;
     }
   }
@@ -412,6 +445,102 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
             Text(
               '${tier.soldPercentage.toStringAsFixed(1)}% sold',
               style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            ),
+            const Divider(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _issueCompTicket(tier),
+                icon: const Icon(Icons.confirmation_number_outlined),
+                label: const Text('Issue Comp Ticket'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _issueCompTicket(TicketTier tier) async {
+    final emailController = TextEditingController();
+    final qtyController = TextEditingController(text: '1');
+    bool isProcessing = false;
+
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Issue Complimentary Ticket'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Tier: ${tier.name}'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Recipient Email',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.email),
+                ),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: qtyController,
+                decoration: const InputDecoration(
+                  labelText: 'Quantity',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.numbers),
+                ),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: isProcessing
+                  ? null
+                  : () async {
+                      if (emailController.text.isEmpty) return;
+                      setState(() => isProcessing = true);
+                      
+                      try {
+                        final success = await context
+                            .read<AdminService>()
+                            .issueComplimentaryTicket(
+                              eventId: widget.eventId,
+                              tierId: tier.id,
+                              email: emailController.text.trim(),
+                              quantity: int.tryParse(qtyController.text) ?? 1,
+                            );
+
+                        if (context.mounted) {
+                           Navigator.pop(context);
+                           if (success) {
+                             ScaffoldMessenger.of(context).showSnackBar(
+                               const SnackBar(content: Text('Ticket issued successfully')),
+                             );
+                             _loadEvent(); // Refresh stats
+                           } else {
+                             ScaffoldMessenger.of(context).showSnackBar(
+                               const SnackBar(content: Text('Failed to issue ticket'), backgroundColor: Colors.red),
+                             );
+                           }
+                        }
+                      } catch (e) {
+                         if (context.mounted) {
+                           setState(() => isProcessing = false);
+                         }
+                      }
+                    },
+              child: isProcessing 
+                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) 
+                 : const Text('Issue'),
             ),
           ],
         ),

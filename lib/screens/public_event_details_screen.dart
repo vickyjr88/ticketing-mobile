@@ -146,6 +146,124 @@ class _PublicEventDetailsScreenState extends State<PublicEventDetailsScreen> {
     }
   }
 
+  Future<void> _handleJoinWaitlist(TicketTier tier) async {
+    final emailController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool isJoining = false;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Join Waitlist'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Get notified when more tickets for ${tier.name} become available.',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 16),
+              Form(
+                key: formKey,
+                child: TextFormField(
+                  controller: emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email Address',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.email),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (value) {
+                    if (value == null || value.isEmpty || !value.contains('@')) {
+                      return 'Please enter a valid email';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: isJoining
+                  ? null
+                  : () async {
+                      if (formKey.currentState!.validate()) {
+                        setState(() => isJoining = true);
+                        try {
+                          await context.read<UserService>().joinWaitlist(
+                                widget.eventId,
+                                tier.id,
+                                emailController.text.trim(),
+                              );
+                          if (context.mounted) Navigator.pop(context, true);
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to join: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                            setState(() => isJoining = false);
+                          }
+                        }
+                      }
+                    },
+              child: Text(isJoining ? 'Joining...' : 'Notify Me'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You have been added to the waitlist!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  void _handleAdopt(TicketTier tier) {
+    final authService = context.read<AuthService>();
+    if (!authService.isAuthenticated) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Login Required'),
+          content: const Text('Please login to adopt a ticket.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, '/login');
+              },
+              child: const Text('Login'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    Navigator.pushNamed(
+      context, 
+      '/adopt-ticket/${widget.eventId}/${tier.id}'
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -504,23 +622,43 @@ class _PublicEventDetailsScreenState extends State<PublicEventDetailsScreen> {
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: isAvailable
-                    ? Colors.green.withOpacity(0.1)
-                    : Colors.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                isAvailable ? 'Available' : 'Sold Out',
-                style: TextStyle(
-                  color: isAvailable ? Colors.green : Colors.red,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+            if (isAvailable) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Available',
+                  style: TextStyle(
+                    color: Colors.green,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-            ),
+            ] else ...[
+              FilledButton.icon(
+                onPressed: () => _handleJoinWaitlist(tier),
+                icon: const Icon(Icons.notifications_active, size: 16),
+                label: const Text('Waitlist'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+            if (_event?.lotteryEnabled == true && isAvailable) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => _handleAdopt(tier),
+                icon: const Icon(Icons.volunteer_activism, color: Colors.orange),
+                tooltip: 'Adopt a Ticket',
+              ),
+            ],
           ],
         ),
       ),

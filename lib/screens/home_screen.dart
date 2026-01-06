@@ -114,6 +114,14 @@ class HomeScreen extends StatelessWidget {
                     ),
                     _buildMenuCard(
                       context,
+                      icon: Icons.store,
+                      title: 'Shop Merch',
+                      subtitle: 'Add-ons & Items',
+                      color: Colors.redAccent,
+                      onTap: () => Navigator.pushNamed(context, '/products'),
+                    ),
+                    _buildMenuCard(
+                      context,
                       icon: Icons.receipt_long,
                       title: 'My Orders',
                       subtitle: 'Order history',
@@ -127,6 +135,14 @@ class HomeScreen extends StatelessWidget {
                       subtitle: 'View tickets',
                       color: Colors.pink,
                       onTap: () => Navigator.pushNamed(context, '/my-tickets'),
+                    ),
+                    _buildMenuCard(
+                      context,
+                      icon: Icons.person,
+                      title: 'Profile',
+                      subtitle: 'Edit Profile',
+                      color: Colors.cyan,
+                      onTap: () => Navigator.pushNamed(context, '/profile'),
                     ),
                     
                     // Scanner feature (for scanners and admins)
@@ -173,6 +189,14 @@ class HomeScreen extends StatelessWidget {
                         subtitle: 'Manage users',
                         color: Colors.teal,
                         onTap: () => Navigator.pushNamed(context, '/users'),
+                      ),
+                      _buildMenuCard(
+                        context,
+                        icon: Icons.door_front_door,
+                        title: 'Gates',
+                        subtitle: 'Manage gates',
+                        color: Colors.blueGrey,
+                        onTap: () => Navigator.pushNamed(context, '/gates'),
                       ),
                     ],
                   ],

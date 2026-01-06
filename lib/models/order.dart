@@ -25,7 +25,10 @@ class Order {
     this.paymentProvider,
     required this.createdAt,
     this.items,
+    this.paymentPlan,
   });
+
+  final Map<String, dynamic>? paymentPlan;
 
   factory Order.fromJson(Map<String, dynamic> json) {
     return Order(
@@ -37,7 +40,7 @@ class Order {
           ? '${json['user']['first_name']} ${json['user']['last_name']}'
           : null,
       userEmail: json['user']?['email'],
-      totalAmount: (json['total_amount'] ?? 0).toDouble(),
+      totalAmount: double.tryParse(json['total_amount']?.toString() ?? '0') ?? 0.0,
       status: json['status'] ?? 'PENDING',
       paymentStatus: json['payment_status'] ?? 'PENDING',
       paymentProvider: json['payment_provider'],
@@ -45,6 +48,7 @@ class Order {
       items: json['items'] != null
           ? (json['items'] as List).map((i) => OrderItem.fromJson(i)).toList()
           : null,
+      paymentPlan: json['layaway_plan'],
     );
   }
 
@@ -95,8 +99,8 @@ class OrderItem {
       id: json['id'] ?? '',
       tierName: json['ticket_tier']?['name'] ?? 'Unknown Tier',
       quantity: json['quantity'] ?? 0,
-      unitPrice: (json['unit_price'] ?? 0).toDouble(),
-      subtotal: (json['subtotal'] ?? 0).toDouble(),
+      unitPrice: double.tryParse(json['unit_price']?.toString() ?? '0') ?? 0.0,
+      subtotal: double.tryParse(json['subtotal']?.toString() ?? '0') ?? 0.0,
     );
   }
 }

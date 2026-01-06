@@ -6,6 +6,7 @@ class User {
   final String? phoneNumber;
   final String role;
   final bool isActive;
+  final String? assignedGate;
 
   User({
     required this.id,
@@ -15,6 +16,7 @@ class User {
     this.phoneNumber,
     required this.role,
     required this.isActive,
+    this.assignedGate,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,7 @@ class User {
       phoneNumber: json['phone_number'],
       role: json['role'] ?? 'USER',
       isActive: json['is_active'] ?? true,
+      assignedGate: json['assigned_gate'],
     );
   }
 
@@ -38,6 +41,7 @@ class User {
       'phone_number': phoneNumber,
       'role': role,
       'is_active': isActive,
+      'assigned_gate': assignedGate,
     };
   }
 

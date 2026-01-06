@@ -60,6 +60,20 @@ class ScannerService extends ChangeNotifier {
     }
   }
 
+  /// Fetch gate ingress stats for a specific event
+  Future<List<Map<String, dynamic>>> getGateStats(String eventId) async {
+    try {
+      final response = await _apiClient.client.get('/tickets/scanner/stats/$eventId');
+      if (response.data is List) {
+        return List<Map<String, dynamic>>.from(response.data);
+      }
+      return [];
+    } catch (e) {
+      debugPrint('Error fetching gate stats: $e');
+      return [];
+    }
+  }
+
   void clearLastResult() {
     _lastScanResult = null;
     notifyListeners();

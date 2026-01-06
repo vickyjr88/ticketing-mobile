@@ -3,6 +3,8 @@ import '../api/api_client.dart';
 import '../models/event.dart';
 import '../models/order.dart';
 import '../models/ticket.dart';
+import '../models/product.dart';
+import '../models/paginated_response.dart';
 
 class UserService extends ChangeNotifier {
   final ApiClient _apiClient;
@@ -22,15 +24,48 @@ class UserService extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   // Public Events
+  Future<PaginatedResponse<Event>> fetchPublicEventsPaginated({int page = 1, int limit = 20}) async {
+    try {
+      final response = await _apiClient.client.get('/events', queryParameters: {
+        'page': page,
+        'limit': limit,
+      });
+      
+      // Handle both paginated and legacy responses
+      if (PaginatedResponse.isPaginatedResponse(response.data)) {
+        return PaginatedResponse.fromJson(response.data, (json) => Event.fromJson(json));
+      } else {
+        // Legacy response - treat as unpaginated
+        final events = (response.data as List).map((e) => Event.fromJson(e)).toList();
+        return PaginatedResponse(
+          data: events,
+          meta: PaginationMeta(
+            total: events.length,
+            page: 1,
+            limit: events.length,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: false,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error fetching public events: $e');
+      return PaginatedResponse(
+        data: [],
+        meta: PaginationMeta.empty(),
+      );
+    }
+  }
+
+  // Legacy method for backward compatibility
   Future<void> fetchPublicEvents() async {
     try {
       _isLoading = true;
       notifyListeners();
 
-      final response = await _apiClient.client.get('/events');
-      _publicEvents = (response.data as List)
-          .map((e) => Event.fromJson(e))
-          .toList();
+      final result = await fetchPublicEventsPaginated();
+      _publicEvents = result.data;
     } catch (e) {
       debugPrint('Error fetching public events: $e');
       _publicEvents = [];
@@ -69,11 +104,72 @@ class UserService extends ChangeNotifier {
     }
   }
 
+  // Products
+  Future<List<Product>> fetchEventProducts(String eventId) async {
+    try {
+      final response = await _apiClient.client.get('/products', queryParameters: {'eventId': eventId});
+      return (response.data as List).map((p) => Product.fromJson(p)).toList();
+    } catch (e) {
+      debugPrint('Error fetching products: $e');
+      return [];
+    }
+  }
+
+  Future<PaginatedResponse<Product>> fetchPublicProductsPaginated({String? eventId, int page = 1, int limit = 24}) async {
+    try {
+      final params = <String, dynamic>{
+        'page': page,
+        'limit': limit,
+      };
+      if (eventId != null) params['eventId'] = eventId;
+      
+      final response = await _apiClient.client.get('/products', queryParameters: params);
+      
+      if (PaginatedResponse.isPaginatedResponse(response.data)) {
+        return PaginatedResponse.fromJson(response.data, (json) => Product.fromJson(json));
+      } else {
+        final products = (response.data as List).map((p) => Product.fromJson(p)).toList();
+        return PaginatedResponse(
+          data: products,
+          meta: PaginationMeta(
+            total: products.length,
+            page: 1,
+            limit: products.length,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: false,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error fetching products: $e');
+      return PaginatedResponse(
+        data: [],
+        meta: PaginationMeta.empty(),
+      );
+    }
+  }
+
+  // Legacy method for backward compatibility
+  Future<List<Product>> fetchPublicProducts({String? eventId}) async {
+    try {
+      final result = await fetchPublicProductsPaginated(eventId: eventId);
+      return result.data;
+    } catch (e) {
+      debugPrint('Error fetching products: $e');
+      return [];
+    }
+  }
+
   // Orders & Checkout
   Future<Map<String, dynamic>?> checkout({
     required String eventId,
     required List<Map<String, dynamic>> items,
+    List<Map<String, dynamic>>? products,
     required String paymentProvider,
+    String? promoCode,
+    bool layaway = false,
+    double? initialPayment,
   }) async {
     try {
       final response = await _apiClient.client.post(
@@ -81,12 +177,85 @@ class UserService extends ChangeNotifier {
         data: {
           'eventId': eventId,
           'items': items,
+          if (products != null) 'products': products,
           'paymentProvider': paymentProvider,
+          if (promoCode != null) 'promoCode': promoCode,
+          if (layaway) 'layaway': true,
+          if (initialPayment != null) 'initial_payment': initialPayment,
         },
       );
       return response.data;
     } catch (e) {
       debugPrint('Error during checkout: $e');
+      rethrow;
+    }
+  }
+
+  /// Validate a promo code
+  Future<Map<String, dynamic>> validatePromoCode({
+    required String code,
+    required String eventId,
+    required double subtotal,
+    List<String>? productIds,
+  }) async {
+    try {
+      final response = await _apiClient.client.post(
+        '/promo/validate',
+        data: {
+          'code': code,
+          'eventId': eventId,
+          'subtotal': subtotal,
+          if (productIds != null) 'productIds': productIds,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('Error validating promo code: $e');
+      return {'valid': false, 'error': 'Failed to validate promo code'};
+    }
+  }
+
+  Future<Map<String, dynamic>?> adoptTickets({
+    required String eventId,
+    required String tierId,
+    required int quantity,
+    required String paymentProvider,
+  }) async {
+    try {
+      final response = await _apiClient.client.post(
+        '/orders/adopt',
+        data: {
+          'eventId': eventId,
+          'tierId': tierId,
+          'quantity': quantity,
+          'paymentProvider': paymentProvider,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('Error during adoption: $e');
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>?> initiatePayment({
+    required String orderId,
+    String? phoneNumber,
+    String? successUrl,
+    String? cancelUrl,
+  }) async {
+    try {
+      final response = await _apiClient.client.post(
+        '/payments/initiate/$orderId',
+        data: {
+          'phoneNumber': phoneNumber,
+          'successUrl': successUrl,
+          'cancelUrl': cancelUrl,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('Error initiating payment: $e');
       rethrow;
     }
   }
@@ -138,6 +307,16 @@ class UserService extends ChangeNotifier {
     }
   }
 
+  Future<Ticket?> getTicket(String ticketId) async {
+    try {
+      final response = await _apiClient.client.get('/tickets/$ticketId');
+      return Ticket.fromJson(response.data);
+    } catch (e) {
+      debugPrint('Error fetching ticket: $e');
+      return null;
+    }
+  }
+
   Future<String?> getTicketQRCode(String ticketId) async {
     try {
       final response = await _apiClient.client.get('/tickets/$ticketId/qr-code');
@@ -145,6 +324,36 @@ class UserService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error fetching QR code: $e');
       return null;
+    }
+  }
+
+  Future<bool> transferTicket(String ticketId, String email) async {
+    try {
+      await _apiClient.client.post(
+        '/tickets/$ticketId/transfer',
+        data: {'email': email},
+      );
+      return true;
+    } catch (e) {
+      debugPrint('Error transferring ticket: $e');
+      rethrow;
+    }
+  }
+
+  // Waitlist
+  Future<void> joinWaitlist(String eventId, String tierId, String email) async {
+    try {
+      await _apiClient.client.post(
+        '/waitlist',
+        data: {
+          'eventId': eventId,
+          'tierId': tierId,
+          'email': email,
+        },
+      );
+    } catch (e) {
+      debugPrint('Error joining waitlist: $e');
+      rethrow;
     }
   }
 
@@ -198,6 +407,33 @@ class UserService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error fetching lottery winners: $e');
       return [];
+    }
+  }
+
+  // Layaway
+  Future<Map<String, dynamic>> topUpLayawayOrder({
+    required String orderId,
+    required double amount,
+    required String paymentProvider,
+    String? phoneNumber,
+    String? successUrl,
+    String? cancelUrl,
+  }) async {
+    try {
+      final response = await _apiClient.client.post(
+        '/layaway/orders/$orderId/pay',
+        data: {
+          'amount': amount,
+          'paymentProvider': paymentProvider,
+          'phoneNumber': phoneNumber,
+          'successUrl': successUrl,
+          'cancelUrl': cancelUrl,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('Error topping up layaway order: $e');
+      rethrow;
     }
   }
 }

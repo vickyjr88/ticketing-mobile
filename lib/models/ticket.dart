@@ -8,6 +8,8 @@ class Ticket {
   final bool isCheckedIn;
   final DateTime? checkedInAt;
   final String? checkedInBy;
+  final String? status;
+  final String? type;
 
   Ticket({
     required this.id,
@@ -19,6 +21,8 @@ class Ticket {
     required this.isCheckedIn,
     this.checkedInAt,
     this.checkedInBy,
+    this.status,
+    this.type,
   });
 
   factory Ticket.fromJson(Map<String, dynamic> json) {
@@ -36,6 +40,8 @@ class Ticket {
           ? DateTime.parse(json['checked_in_at'])
           : null,
       checkedInBy: json['checked_in_by'],
+      status: json['status'],
+      type: json['type'],
     );
   }
 }
