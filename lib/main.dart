@@ -29,6 +29,10 @@ import 'screens/profile_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/gates_screen.dart';
 import 'screens/event_gates_screen.dart';
+import 'screens/featured_event_screen.dart';
+import 'screens/about_us_screen.dart';
+import 'screens/contact_us_screen.dart';
+import 'screens/partners_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -80,6 +84,10 @@ class MyApp extends StatelessWidget {
           '/forgot-password': (context) => const ForgotPasswordScreen(),
           '/profile': (context) => const ProfileScreen(),
           '/gates': (context) => const GatesScreen(),
+          '/featured': (context) => const FeaturedEventScreen(),
+          '/about': (context) => const AboutUsScreen(),
+          '/contact': (context) => const ContactUsScreen(),
+          '/partners': (context) => const PartnersScreen(),
         },
         onGenerateRoute: (settings) {
           if (settings.name?.startsWith('/events/') == true) {

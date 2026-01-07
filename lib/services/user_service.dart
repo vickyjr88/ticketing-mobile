@@ -23,6 +23,20 @@ class UserService extends ChangeNotifier {
   Map<String, dynamic>? get lotteryEligibility => _lotteryEligibility;
   bool get isLoading => _isLoading;
 
+  // Featured Event
+  Future<Event?> fetchFeaturedEvent() async {
+    try {
+      final response = await _apiClient.client.get('/events/featured');
+      if (response.data != null && response.data['id'] != null) {
+        return Event.fromJson(response.data);
+      }
+      return null;
+    } catch (e) {
+      debugPrint('Error fetching featured event: $e');
+      return null;
+    }
+  }
+
   // Public Events
   Future<PaginatedResponse<Event>> fetchPublicEventsPaginated({int page = 1, int limit = 20}) async {
     try {

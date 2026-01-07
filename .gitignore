@@ -43,3 +43,28 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# iOS build artifacts
+**/ios/build/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Podfile.lock
+
+# macOS build artifacts
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+
+# Xcode
+*.xcworkspace
+!**/*.xcodeproj/project.xcworkspace/
+**/xcuserdata/
+**/DerivedData/
+
+# Build logs
+*.log
+build_log.txt

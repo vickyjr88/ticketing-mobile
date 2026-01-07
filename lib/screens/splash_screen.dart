@@ -51,8 +51,8 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (!mounted) return;
 
-    // Navigate to public events page for all users
-    Navigator.of(context).pushReplacementNamed('/browse-events');
+    // Navigate to featured event landing page
+    Navigator.of(context).pushReplacementNamed('/featured');
   }
 
   @override

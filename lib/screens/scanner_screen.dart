@@ -15,6 +15,8 @@ class ScannerScreen extends StatefulWidget {
 class _ScannerScreenState extends State<ScannerScreen> {
   MobileScannerController cameraController = MobileScannerController();
   bool _isProcessing = false;
+  String? _lastScannedCode;
+  DateTime? _lastScanTime;
 
   @override
   void dispose() {
@@ -31,7 +33,20 @@ class _ScannerScreenState extends State<ScannerScreen> {
     final String? code = barcodes.first.rawValue;
     if (code == null || code.isEmpty) return;
 
+    // Prevent scanning the same code within 3 seconds
+    final now = DateTime.now();
+    if (_lastScannedCode == code && 
+        _lastScanTime != null && 
+        now.difference(_lastScanTime!).inSeconds < 3) {
+      return;
+    }
+
     setState(() => _isProcessing = true);
+    _lastScannedCode = code;
+    _lastScanTime = now;
+
+    // Stop the camera to prevent multiple detections
+    cameraController.stop();
 
     try {
       final scannerService = context.read<ScannerService>();
@@ -40,11 +55,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
       if (!mounted) return;
 
       _showResultDialog(result);
-    } finally {
+    } catch (e) {
       if (mounted) {
-        setState(() => _isProcessing = false);
+        _showResultDialog(CheckInResponse(
+          success: false,
+          message: 'An error occurred: ${e.toString()}',
+        ));
       }
     }
+    // Note: _isProcessing is NOT reset here - it's reset when dialog is dismissed
   }
 
   void _showResultDialog(CheckInResponse result) {
@@ -94,7 +113,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
           FilledButton(
             onPressed: () {
               Navigator.of(context).pop();
-              // Resume scanning
+              // Reset processing state and resume scanning
+              setState(() => _isProcessing = false);
               cameraController.start();
             },
             child: const Text('Continue Scanning'),
